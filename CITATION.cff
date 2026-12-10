@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Heat Balance Explorer: an interactive teaching notebook for human heat balance"
+abstract: >
+  A browser-based marimo notebook that simulates a person's core and skin
+  temperature, sweating and heat budget in the heat with a Gagge two-node
+  model, for teaching exercise physiology.
+authors:
+  - family-names: Bowie
+    given-names: Jacob
+    affiliation: University of Connecticut
+repository-code: "https://github.com/JacobBowie/heat-balance-explorer"
+license: MIT
+version: "0.1.0"
+date-released: "2026-12-10"
+keywords:
+  - thermoregulation
+  - heat balance
+  - Gagge two-node model
+  - exercise physiology
+  - teaching
+  - marimo

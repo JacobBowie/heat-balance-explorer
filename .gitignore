@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+dist/
+*.tar.gz
+__marimo__/
+.DS_Store
+CLAUDE.md
+CURRENT_STATE.md
