@@ -14,8 +14,7 @@ Built for an undergraduate exercise physiology course. It runs entirely in the b
 
 ## Run it
 
-In a browser: build the bundle (below) and open `dist/wasm/index.html` through any static
-server. Locally, with [uv](https://docs.astral.sh/uv/):
+In a browser: build the bundle (below) and serve `dist/wasm/` with any static server. Locally, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv run --with marimo --with "altair>=5" marimo run notebook/heat_balance.py
@@ -68,15 +67,19 @@ scripts/build_wasm.sh   # -> dist/heat-balance-wasm.tar.gz (index.html + assets/
 ## Sources
 
 - Gagge AP, Stolwijk JAJ, Nishi Y (1971). An effective temperature scale based on a simple
-  model of human physiological regulatory response. *ASHRAE Transactions* 77:247-262.
+  model of human physiological regulatory response. *ASHRAE Transactions* 77(1):247-262. No DOI;
+  reprinted in *Mem Fac Eng Hokkaido Univ* 13(Suppl):21-36, 1972.
+  [Open reprint](https://hdl.handle.net/2115/37901)
 - Gagge AP, Fobelets AP, Berglund LG (1986). A standard predictive index of human response to
-  the thermal environment. *ASHRAE Transactions* 92(2B):709-731.
+  the thermal environment. *ASHRAE Transactions* 92(2B):709-731. No DOI.
+  [Open scan (AIVC)](https://www.aivc.org/resource/standard-predictive-index-human-response-thermal-environment)
 - Gagge AP, Nishi Y (1977). Heat exchange between human skin surface and thermal environment.
-  *Handbook of Physiology*, Section 9.
+  In: *Handbook of Physiology*, Section 9: Reactions to Environmental Agents. American
+  Physiological Society, pp. 69-92. [doi:10.1002/cphy.cp090105](https://doi.org/10.1002/cphy.cp090105)
 - Cramer MN, Jay O (2016). Biophysical aspects of human thermoregulation during heat stress.
-  *Autonomic Neuroscience* 196:3-13.
+  *Autonomic Neuroscience* 196:3-13. [doi:10.1016/j.autneu.2016.03.001](https://doi.org/10.1016/j.autneu.2016.03.001)
 - Cramer MN, Jay O (2019). Partitional calorimetry. *Journal of Applied Physiology*
-  126:267-277.
+  126(2):267-277. [doi:10.1152/japplphysiol.00191.2018](https://doi.org/10.1152/japplphysiol.00191.2018)
 
 ## Cite
 

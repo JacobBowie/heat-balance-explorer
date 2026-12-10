@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["marimo", "altair>=5"]
+# dependencies = ["marimo==0.26.1", "altair>=5"]
 # ///
 """Teaching notebook: the body's heat balance, live.
 
@@ -14,7 +14,8 @@ Run:  uv run marimo run notebook/heat_balance.py
 import marimo
 
 __generated_with = "0.26.1"
-app = marimo.App(width="medium")
+app = marimo.App(width="medium", app_title="Heat Balance Explorer",
+                 css_file="heat_balance.css")
 
 
 @app.cell
@@ -22,6 +23,25 @@ def _():
     import marimo as mo
     import altair as alt
     import math
+
+    # Chart theme matched to jacobbowie.com (Inter, site ink, light grid).
+    # Cross-version registration: Pyodide ships Altair 5.4 (alt.themes only);
+    # host Altair >= 5.5 uses alt.theme. Using the 5.5-only API would blank WASM.
+    _SITE = {"config": {
+        "font": "Inter", "background": "white", "view": {"stroke": "transparent"},
+        "axis": {"labelColor": "#4b5563", "titleColor": "#1f2937", "labelFontSize": 12,
+                 "titleFontSize": 13, "titleFontWeight": 600, "gridColor": "#e5e7eb",
+                 "domainColor": "#9ca3af", "tickColor": "#9ca3af"},
+        "title": {"font": "Inter", "fontSize": 14, "fontWeight": 600, "color": "#1f2937",
+                  "anchor": "start"},
+        "legend": {"labelColor": "#1f2937", "labelFontSize": 12},
+        "text": {"font": "Inter"},
+    }}
+    if hasattr(getattr(alt, "theme", None), "register"):
+        alt.theme.register("site", enable=True)(lambda _c=_SITE: _c)
+    else:
+        alt.themes.register("site", lambda _c=_SITE: _c)
+        alt.themes.enable("site")
 
     return alt, math, mo
 
@@ -163,12 +183,12 @@ def _(M, minutes, rh, simulate, t_a):
 
 @app.cell
 def _(alt, rows):
-    # Core and skin temperature. Okabe-Ito vermillion / blue, direct-labelled.
+    # Core and skin temperature. Site palette (NPG red / navy), direct-labelled.
     _long = [dict(time_min=r["time_min"], series=s, temp=r[k])
              for r in rows for s, k in (("Core", "t_core"), ("Skin", "t_skin"))]
     _end = [d for d in _long if d["time_min"] == rows[-1]["time_min"]]
     _color = alt.Color("series:N", legend=None,
-                       scale=alt.Scale(domain=["Core", "Skin"], range=["#D55E00", "#0072B2"]))
+                       scale=alt.Scale(domain=["Core", "Skin"], range=["#E64B35", "#3C5BA0"]))
     _x = alt.X("time_min:Q", title="Time (min)")
     _lines = alt.Chart(alt.Data(values=_long)).mark_line(strokeWidth=2).encode(
         x=_x, y=alt.Y("temp:Q", title="Temperature (°C)", scale=alt.Scale(zero=False)),
@@ -196,7 +216,7 @@ def _(alt, rows):
     # Legend, not end labels: the three lines converge when sweat is maxed out.
     _color = alt.Color("series:N", title=None,
                        legend=alt.Legend(orient="top", symbolStrokeWidth=3),
-                       scale=alt.Scale(domain=_dom, range=["#D55E00", "#555555", "#009E73"]))
+                       scale=alt.Scale(domain=_dom, range=["#E64B35", "#6b7280", "#3C5BA0"]))
     _dash = alt.StrokeDash("series:N", title=None,
                            legend=alt.Legend(orient="top"),
                            scale=alt.Scale(domain=_dom, range=[[1, 0], [6, 4], [1, 0]]))
@@ -233,7 +253,7 @@ def _(alt, last):
         y=_y,
         color=alt.Color("kind:N", title=None,
                         scale=alt.Scale(domain=["Into body", "Out of body", "Stored"],
-                                        range=["#D55E00", "#0072B2", "#999999"])),
+                                        range=["#E64B35", "#3C5BA0", "#9ca3af"])),
         tooltip=["term:N", alt.Tooltip("W:Q", format=".0f")])
     _zero = alt.Chart(alt.Data(values=[{"x": 0}])).mark_rule(color="#333").encode(x="x:Q")
     _base = alt.Chart(alt.Data(values=_data)).encode(
@@ -348,12 +368,22 @@ def _(mo):
 
     ### Sources
 
+    - Gagge AP, Stolwijk JAJ, Nishi Y (1971). An effective temperature scale based on a simple
+      model of human physiological regulatory response. *ASHRAE Transactions* 77(1):247-262.
+      No DOI; reprinted in *Mem Fac Eng Hokkaido Univ* 13(Suppl):21-36, 1972.
+      [Open reprint](https://hdl.handle.net/2115/37901)
+    - Gagge AP, Fobelets AP, Berglund LG (1986). A standard predictive index of human
+      response to the thermal environment. *ASHRAE Transactions* 92(2B):709-731.
+      No DOI. [Open scan (AIVC)](https://www.aivc.org/resource/standard-predictive-index-human-response-thermal-environment)
     - Gagge AP, Nishi Y (1977). Heat exchange between human skin surface and thermal
-      environment. *Handbook of Physiology*, Sect. 9 (reissued in *Comprehensive Physiology*).
+      environment. In: *Handbook of Physiology*, Section 9: Reactions to Environmental
+      Agents. American Physiological Society, pp. 69-92.
+      [doi:10.1002/cphy.cp090105](https://doi.org/10.1002/cphy.cp090105)
     - Cramer MN, Jay O (2016). Biophysical aspects of human thermoregulation during heat
       stress. *Autonomic Neuroscience* 196:3-13.
+      [doi:10.1016/j.autneu.2016.03.001](https://doi.org/10.1016/j.autneu.2016.03.001)
     - Cramer MN, Jay O (2019). Partitional calorimetry. *Journal of Applied Physiology*
-      126:267-277.
+      126(2):267-277. [doi:10.1152/japplphysiol.00191.2018](https://doi.org/10.1152/japplphysiol.00191.2018)
     """)
     return
 
