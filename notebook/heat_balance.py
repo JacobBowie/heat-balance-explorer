@@ -83,8 +83,8 @@ def _(mo):
                            show_value=True)
     mo.vstack([
         mo.md("### The conditions"),
-        mo.hstack([t_a, rh], justify="start", gap=2),
-        mo.hstack([M, minutes], justify="start", gap=2),
+        mo.hstack([t_a, rh], justify="start", gap=2, wrap=True),
+        mo.hstack([M, minutes], justify="start", gap=2, wrap=True),
         mo.md(
             "<small>Metabolic rate guide: 58 = seated rest, about 115 = walking, "
             "about 180 = brisk walking or easy cycling, about 290 = hard cycling or fast uphill walking, 400 = slow jogging. "
@@ -93,6 +93,27 @@ def _(mo):
         ),
     ])
     return M, minutes, rh, t_a
+
+
+@app.cell
+def _(last, mo):
+    # One-line result right under the controls; the full table sits below the charts.
+    _ceiling = 0.85 * last["Emax"]
+    _ratio = last["Ereq"] / _ceiling if _ceiling > 1e-6 else float("inf")
+    rise_per_h = last["S"] / (70.0 * 0.97)  # °C per hour, whole body
+    # "At the limit" also covers a small residual store (< 0.25 °C/h): core has
+    # effectively levelled off, but evaporation is maxed out.
+    if _ratio < 0.95:
+        verdict = "Compensable"
+    elif _ratio <= 1.0 or rise_per_h < 0.25:
+        verdict = "At the limit"
+    else:
+        verdict = "Uncompensable"
+    mo.callout(mo.md(
+        f"**{verdict}.** At {last['time_min']:.0f} min: core {last['t_core']:.2f} °C, "
+        f"skin {last['t_skin']:.2f} °C, sweat {last['m_sweat']:.0f} g/h per m²."),
+        kind="neutral")
+    return rise_per_h, verdict
 
 
 @app.cell
@@ -230,10 +251,10 @@ def _(alt, rows):
              for w in _wide for name, k in _series]
     _dom = [s for s, _ in _series]
     _color = alt.Color("series:N", title=None,
-                       legend=alt.Legend(orient="top", symbolStrokeWidth=3),
+                       legend=alt.Legend(orient="bottom", symbolType="stroke", symbolStrokeWidth=3, columns=1),
                        scale=alt.Scale(domain=_dom, range=["#E64B35", "#00A087", "#3C5BA0"]))
     _dash = alt.StrokeDash("series:N", title=None,
-                           legend=alt.Legend(orient="top"),
+                           legend=alt.Legend(orient="bottom", symbolType="stroke", columns=1),
                            scale=alt.Scale(domain=_dom, range=[[1, 0], [6, 4], [1, 0]]))
     _x = alt.X("time_min:Q", title="Time (min)")
     _y = alt.Y("W:Q", title="Heat (W)")
@@ -254,7 +275,9 @@ def _(alt, rows):
         x=_x, y=_y, color=_color).transform_filter(_hover)
     (_lines + _rule + _pts + _sel).properties(
         width="container", height=240,
-        title="Can sweat keep up? When 'needed' rises above 'most possible', heat is stored")
+        title=alt.TitleParams("Can sweat keep up?",
+                              subtitle="If needed tops most possible, heat is stored",
+                              subtitleColor="#4b5563"))
     return
 
 
@@ -273,13 +296,13 @@ def _(alt, last):
              for t, v in _items]
     _y = alt.Y("term:N", sort=[t for t, _ in _items], title=None)
     _bars = alt.Chart(alt.Data(values=_data)).mark_bar(cornerRadiusEnd=4, height=18).encode(
-        x=alt.X("W:Q", title="Heat flow (W): + into the body, − out of the body",
+        x=alt.X("W:Q", title="Heat flow (W): + in, − out",
                 axis=alt.Axis(tickCount=8),
-                scale=alt.Scale(domain=[min(0, min(v for _, v in _items)) * 1.25 - 20,
-                                        max(0, max(v for _, v in _items)) * 1.25 + 20],
+                scale=alt.Scale(domain=[min(0, min(v for _, v in _items)) * 1.4 - 40,
+                                        max(0, max(v for _, v in _items)) * 1.4 + 40],
                                 nice=False)),
         y=_y,
-        color=alt.Color("kind:N", title=None,
+        color=alt.Color("kind:N", title=None, legend=None,
                         scale=alt.Scale(domain=["Into body", "Out of body", "Stored"],
                                         range=["#E64B35", "#3C5BA0", "#00A087"])),
         tooltip=["term:N", alt.Tooltip("W:Q", format=".0f")])
@@ -296,17 +319,14 @@ def _(alt, last):
 
 
 @app.cell
-def _(last, mo):
+def _(last, mo, rise_per_h, verdict):
     _ceiling = 0.85 * last["Emax"]
-    _ratio = last["Ereq"] / _ceiling if _ceiling > 1e-6 else float("inf")
-    _rise = last["S"] / (70.0 * 0.97)  # °C per hour, whole body
-    # "At the limit" also covers a small residual store (< 0.25 °C/h): core has
-    # effectively levelled off, but evaporation is maxed out.
-    if _ratio < 0.95:
+    _rise = rise_per_h
+    if verdict == "Compensable":
         _verdict = ("**Compensable.** The body can get rid of all its heat (what it makes, plus any "
                     "gained from hot surroundings) by dry heat loss and sweat evaporation. Core temperature may still be rising in the first "
                     "half hour, but it levels off with time.")
-    elif _ratio <= 1.0 or _rise < 0.25:
+    elif verdict == "At the limit":
         _verdict = ("**At the limit.** Evaporation is nearly maxed out. A little more heat, "
                     "humidity or work and body temperature will keep climbing.")
     else:
