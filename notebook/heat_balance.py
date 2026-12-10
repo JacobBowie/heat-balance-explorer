@@ -183,49 +183,76 @@ def _(M, minutes, rh, simulate, t_a):
 
 @app.cell
 def _(alt, rows):
-    # Core and skin temperature. Site palette (NPG red / navy), direct-labelled.
+    # Core and skin temperature. Site palette (NPG red / navy). Series are named at
+    # the line ends in ink beside a colour dot (text never wears the series colour);
+    # hovering anywhere shows a crosshair and both values at that minute.
     _long = [dict(time_min=r["time_min"], series=s, temp=r[k])
              for r in rows for s, k in (("Core", "t_core"), ("Skin", "t_skin"))]
+    _wide = [dict(time_min=r["time_min"], core=r["t_core"], skin=r["t_skin"]) for r in rows]
     _end = [d for d in _long if d["time_min"] == rows[-1]["time_min"]]
     _color = alt.Color("series:N", legend=None,
                        scale=alt.Scale(domain=["Core", "Skin"], range=["#E64B35", "#3C5BA0"]))
     _x = alt.X("time_min:Q", title="Time (min)")
+    _y = alt.Y("temp:Q", title="Temperature (°C)", scale=alt.Scale(zero=False))
+    _hover = alt.selection_point(fields=["time_min"], nearest=True, on="mouseover",
+                                 clear="mouseout", empty=False)
     _lines = alt.Chart(alt.Data(values=_long)).mark_line(strokeWidth=2).encode(
-        x=_x, y=alt.Y("temp:Q", title="Temperature (°C)", scale=alt.Scale(zero=False)),
-        color=_color,
-        tooltip=[alt.Tooltip("time_min:Q", title="min"), "series:N",
-                 alt.Tooltip("temp:Q", format=".2f", title="°C")])
-    _labels = alt.Chart(alt.Data(values=_end)).mark_text(align="left", dx=6, fontSize=12).encode(
-        x=_x, y="temp:Q", text="series:N", color=_color)
-    (_lines + _labels).properties(width="container", height=240,
-                                  title="Core and skin temperature")
+        x=_x, y=_y, color=_color)
+    _sel = alt.Chart(alt.Data(values=_wide)).mark_point(size=400).encode(
+        x=_x, opacity=alt.value(0),
+        tooltip=[alt.Tooltip("time_min:Q", title="Minute"),
+                 alt.Tooltip("core:Q", format=".2f", title="Core °C"),
+                 alt.Tooltip("skin:Q", format=".2f", title="Skin °C")]).add_params(_hover)
+    _rule = alt.Chart(alt.Data(values=_wide)).mark_rule(color="#9ca3af", strokeWidth=1).encode(
+        x=_x).transform_filter(_hover)
+    _pts = alt.Chart(alt.Data(values=_long)).mark_point(
+        filled=True, size=64, stroke="white", strokeWidth=2, opacity=1).encode(
+        x=_x, y=_y, color=_color).transform_filter(_hover)
+    _dots = alt.Chart(alt.Data(values=_end)).mark_point(
+        filled=True, size=64, opacity=1).encode(x=_x, y=_y, color=_color)
+    _labels = alt.Chart(alt.Data(values=_end)).mark_text(
+        align="left", dx=8, fontSize=12, color="#1f2937").encode(x=_x, y="temp:Q", text="series:N")
+    (_lines + _rule + _pts + _dots + _labels + _sel).properties(
+        width="container", height=240, title="Core and skin temperature")
     return
 
 
 @app.cell
 def _(alt, rows):
     # Evaporation: needed vs the most this air allows vs what actually happens.
+    # Legend, not end labels: the three lines converge when sweat is maxed out.
+    # The ceiling is also dashed, so identity never rests on colour alone.
     _series = (("Evaporation needed", "Ereq"), ("Most evaporation possible", "ceiling"),
                ("Actual evaporation", "E"))
-    _long = []
-    for r in rows:
-        vals = dict(Ereq=r["Ereq"], ceiling=0.85 * r["Emax"], E=r["E"])
-        for name, k in _series:
-            _long.append(dict(time_min=r["time_min"], series=name, W=vals[k]))
+    _wide = [dict(time_min=r["time_min"], Ereq=r["Ereq"], ceiling=0.85 * r["Emax"], E=r["E"])
+             for r in rows]
+    _long = [dict(time_min=w["time_min"], series=name, W=w[k])
+             for w in _wide for name, k in _series]
     _dom = [s for s, _ in _series]
-    # Legend, not end labels: the three lines converge when sweat is maxed out.
     _color = alt.Color("series:N", title=None,
                        legend=alt.Legend(orient="top", symbolStrokeWidth=3),
-                       scale=alt.Scale(domain=_dom, range=["#E64B35", "#6b7280", "#3C5BA0"]))
+                       scale=alt.Scale(domain=_dom, range=["#E64B35", "#00A087", "#3C5BA0"]))
     _dash = alt.StrokeDash("series:N", title=None,
                            legend=alt.Legend(orient="top"),
                            scale=alt.Scale(domain=_dom, range=[[1, 0], [6, 4], [1, 0]]))
     _x = alt.X("time_min:Q", title="Time (min)")
+    _y = alt.Y("W:Q", title="Heat (W)")
+    _hover = alt.selection_point(fields=["time_min"], nearest=True, on="mouseover",
+                                 clear="mouseout", empty=False)
     _lines = alt.Chart(alt.Data(values=_long)).mark_line(strokeWidth=2).encode(
-        x=_x, y=alt.Y("W:Q", title="Heat (W)"), color=_color, strokeDash=_dash,
-        tooltip=[alt.Tooltip("time_min:Q", title="min"), "series:N",
-                 alt.Tooltip("W:Q", format=".0f", title="W")])
-    _lines.properties(
+        x=_x, y=_y, color=_color, strokeDash=_dash)
+    _sel = alt.Chart(alt.Data(values=_wide)).mark_point(size=400).encode(
+        x=_x, opacity=alt.value(0),
+        tooltip=[alt.Tooltip("time_min:Q", title="Minute"),
+                 alt.Tooltip("Ereq:Q", format=".0f", title="Needed (W)"),
+                 alt.Tooltip("ceiling:Q", format=".0f", title="Most possible (W)"),
+                 alt.Tooltip("E:Q", format=".0f", title="Actual (W)")]).add_params(_hover)
+    _rule = alt.Chart(alt.Data(values=_wide)).mark_rule(color="#9ca3af", strokeWidth=1).encode(
+        x=_x).transform_filter(_hover)
+    _pts = alt.Chart(alt.Data(values=_long)).mark_point(
+        filled=True, size=64, stroke="white", strokeWidth=2, opacity=1).encode(
+        x=_x, y=_y, color=_color).transform_filter(_hover)
+    (_lines + _rule + _pts + _sel).properties(
         width="container", height=240,
         title="Can sweat keep up? When 'needed' rises above 'most possible', heat is stored")
     return
@@ -247,13 +274,14 @@ def _(alt, last):
     _y = alt.Y("term:N", sort=[t for t, _ in _items], title=None)
     _bars = alt.Chart(alt.Data(values=_data)).mark_bar(cornerRadiusEnd=4, height=18).encode(
         x=alt.X("W:Q", title="Heat flow (W): + into the body, − out of the body",
+                axis=alt.Axis(tickCount=8),
                 scale=alt.Scale(domain=[min(0, min(v for _, v in _items)) * 1.25 - 20,
                                         max(0, max(v for _, v in _items)) * 1.25 + 20],
                                 nice=False)),
         y=_y,
         color=alt.Color("kind:N", title=None,
                         scale=alt.Scale(domain=["Into body", "Out of body", "Stored"],
-                                        range=["#E64B35", "#3C5BA0", "#9ca3af"])),
+                                        range=["#E64B35", "#3C5BA0", "#00A087"])),
         tooltip=["term:N", alt.Tooltip("W:Q", format=".0f")])
     _zero = alt.Chart(alt.Data(values=[{"x": 0}])).mark_rule(color="#333").encode(x="x:Q")
     _base = alt.Chart(alt.Data(values=_data)).encode(
@@ -306,6 +334,21 @@ def _(last, mo):
 
     {_verdict}{_warn}
     """)
+    return
+
+
+@app.cell
+def _(mo, rows):
+    # Table view: every value the charts show, so nothing depends on hover or colour.
+    _sel = [r for r in rows if int(r["time_min"]) % 10 == 0 or r is rows[-1]]
+    _lines = ["| Minute | Core (°C) | Skin (°C) | Sweat (g/h per m²) | Needed (W) "
+              "| Most possible (W) | Actual (W) | Stored (W) |",
+              "|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for _r in _sel:
+        _lines.append(f"| {_r['time_min']:.0f} | {_r['t_core']:.2f} | {_r['t_skin']:.2f} "
+                      f"| {_r['m_sweat']:.0f} | {_r['Ereq']:.0f} | {0.85 * _r['Emax']:.0f} "
+                      f"| {_r['E']:.0f} | {_r['S']:.0f} |")
+    mo.accordion({"Show the numbers (every 10 minutes)": mo.md("\n".join(_lines))})
     return
 
 
